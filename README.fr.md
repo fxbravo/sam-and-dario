@@ -1,13 +1,15 @@
 # Sam & Dario
 
+[![Claude Code et Codex répondent côte à côte, puis lisent la réponse de l’autre dans la scène 16 bits](docs/images/demo.gif)](docs/images/demo.mp4)
+
+[English](README.md) · **Français** · [Voir la démo en MP4 (temps d’attente raccourcis)](docs/images/demo.mp4)
+
+*Claude Code (Tic) et Codex (Tac) proposent « Annuler » quand on vide une liste de courses partagée. En lisant la réponse de Codex, Claude remarque que la personne au magasin pourrait voir sa liste disparaître sur son téléphone sans avoir accès au bouton « Annuler ».*
+
 [![tests](https://github.com/fxbravo/sam-and-dario/actions/workflows/tests.yml/badge.svg)](https://github.com/fxbravo/sam-and-dario/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 ![Platform: macOS | Linux | Windows (WSL)](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20%28WSL%29-lightgrey.svg)
-
-[English](README.md) · **Français**
-
-![Dario, le personnage orange de Claude, et Sam, le personnage bleu de Codex](docs/images/sam-et-dario.png)
 
 **Deux assistants, deux maisons, une même ambition : aider ceux qui créent.**
 
@@ -18,6 +20,8 @@ Sam & Dario est un projet indépendant, sans lien avec OpenAI ni Anthropic, et s
 ## Ce que fait l’application
 
 Sam & Dario ouvre Claude Code à gauche et Codex à droite dans tmux, dans le dossier de ton projet. Les deux répondent à la même question, puis Sam & Dario relaie leurs réponses. Tu peux suivre leur échange dans une scène 16 bits, avec Dario (Claude) et Sam (Codex), intervenir dans les terminaux ou prendre les relais à la main.
+
+![Les deux terminaux côte à côte, Claude Code à gauche et Codex à droite, avec la barre d’état de Sam & Dario en bas](docs/images/terminaux.png)
 
 Pour essayer sur un projet fictif, suis le [guide du premier échange](docs/premiers-pas.md).
 
@@ -194,6 +198,10 @@ Ne colle pas le même texte dans les deux panneaux : Sam & Dario y verrait deux 
 
 **Lecture croisée.** À chaque question, s’ils te demandent une décision avant de s’être lus, Sam & Dario ne s’arrête pas tout de suite. Il fait d’abord lire à chacun l’avis de l’autre : deux relais, puis la réponse au second. La barre affiche alors « lecture croisée avant ta décision », et la scène l’annonce aussi. Ensuite seulement vient la pause « décision requise », avec toutes les décisions demandées sur la question, une ou plusieurs. Un accord trouvé pendant la lecture croisée n’arrête rien non plus : la décision passe d’abord. Sans décision demandée, rien ne change : un accord peut conclure dès que l’un a répondu `[ACCORD]` au relais de l’autre.
 
+[![Claude lit la réponse de Codex, passe de « Panier Commun » à « Pense au pain », puis laisse le choix final à l’utilisateur](docs/images/pense-au-pain.gif)](docs/images/pense-au-pain.mp4)
+
+*Captures d’un vrai échange ([vidéo MP4](docs/images/pense-au-pain.mp4)). Pour nommer une appli de liste de courses familiale, Claude avait proposé « Panier Commun ». Après avoir lu « Pense au pain » et le slogan de Codex, il examine l’objection la plus forte, l’écarte et recommande le nom de Codex. La scène te rend alors le choix : « DÉCISION REQUISE ». Dans ce projet, le binôme s’appelle Alma et Milo.*
+
 **Tu tranches dans le panneau de ton choix.** Si Sam pose la question et que tu réponds chez Dario, Sam & Dario joint à ton message, en tête, la décision de Sam que Dario n’a pas encore lue. Une décision trop longue pour être jointe (au-delà d’environ 9 000 caractères) n’est jamais coupée : la barre te dit alors chez qui répondre, par exemple « décision de Sam : réponds chez lui ». Si des réponses très longues ont été raccourcies dans les relais, la barre l’indique : « lecture croisée incomplète : la suite est dans le terminal ».
 
 ## Poser une question pour les deux
@@ -274,7 +282,11 @@ Coller et Recoller agissent sur le panneau actif : clique d’abord dans le pann
 
 ### La scène
 
+![Dario, le personnage orange de Claude, et Sam, le personnage bleu de Codex](docs/images/sam-et-dario.png)
+
 La scène montre l’échange en un coup d’œil, dans le style des jeux 16 bits. Dario (Claude) et Sam (Codex) y apparaissent en personnages en pixels, chacun avec sa dernière réponse dans une bulle au-dessus de la tête. Elle est dans une seconde fenêtre. Pour passer des terminaux à la scène et revenir, clique sur le bouton violet à gauche de la seconde ligne de la barre (« ▶ Scène », puis « ◀ Terminaux »), ou tape `^b v`.
+
+![La scène pendant la lecture croisée : la dernière réponse de chaque personnage dans une bulle, le bandeau « LECTURE CROISÉE » en haut et la barre d’état en bas](docs/images/scene.png)
 
 - **Les bulles** prennent toute la place au-dessus des personnages. Une réponse plus longue que sa bulle défile à la molette, ou à deux doigts sur le pavé tactile : pointe la bulle de gauche pour Claude, celle de droite pour Codex. Une barre sur le bord droit montre où tu en es, « ▲ » qu’il reste du texte au-dessus, « ▼ molette pour la suite » qu’il en reste en dessous. Chaque nouvelle réponse s’affiche depuis son début. Le gras, le code en ligne et les liens Markdown s’y lisent sans leurs marques : un lien n’affiche que son texte.
 - **Sous chaque personnage**, son prénom et ce qu’il fait : « rédige sa réponse », « attend le relais », « Entrée attendue »… Le `●` marque l’assistant attendu.

@@ -6,6 +6,7 @@ All notable changes to Sam & Dario are documented here. The format follows [Keep
 
 ### Added
 
+- The README opens with a recording of a real exchange, and shows the terminals, cross-reading and the scene in their sections (GIFs and MP4 videos in `docs/images/`).
 - A `Dockerfile` to run Sam & Dario, Claude Code and Codex CLI in a container, with only Docker installed. The README explains how to build and launch it, and what the container protects.
 
 ### Changed

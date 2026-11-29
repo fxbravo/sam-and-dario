@@ -1,13 +1,15 @@
 # Sam & Dario
 
+[![Claude Code and Codex answer side by side, then read each other’s replies in the 16-bit scene](docs/images/demo.gif)](docs/images/demo.mp4)
+
+**English** · [Français](README.fr.md) · [Watch the demo in French (MP4, waits shortened)](docs/images/demo.mp4)
+
+*Claude Code (Tic) and Codex (Tac) both suggest Undo when someone clears a shared shopping list. After reading Codex’s reply, Claude points out that the shopper could see the list disappear on their phone without having access to Undo.*
+
 [![tests](https://github.com/fxbravo/sam-and-dario/actions/workflows/tests.yml/badge.svg)](https://github.com/fxbravo/sam-and-dario/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 ![Platform: macOS | Linux | Windows (WSL)](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20%28WSL%29-lightgrey.svg)
-
-**English** · [Français](README.fr.md)
-
-![Dario, the orange character for Claude, and Sam, the blue character for Codex](docs/images/sam-et-dario.png)
 
 **Two assistants, two houses, one shared ambition: helping people build.**
 
@@ -18,6 +20,8 @@ Sam & Dario is an independent project, not affiliated with or endorsed by OpenAI
 ## What it does
 
 Sam & Dario opens Claude Code on the left and Codex on the right in tmux, in your project folder. Both answer the same question, then Sam & Dario relays each answer to the other. You can follow their exchange in a 16-bit scene, starring Dario (Claude) and Sam (Codex), step into either terminal, or relay messages by hand.
+
+![The two terminals side by side, Claude Code on the left and Codex on the right, with the Sam & Dario status bar at the bottom](docs/images/terminaux.png)
 
 To try it on a sample project, follow the [getting started guide](docs/getting-started.md).
 
@@ -196,6 +200,10 @@ Do not paste the same text into both panes: Sam & Dario would see two separate r
 
 **Cross-reading.** On each question, if they ask you for a decision before reading each other, Sam & Dario does not stop right away. It first has each one read the other's view: two relays, then the answer to the second. The status bar then shows « lecture croisée avant ta décision » (cross-reading before your decision), and the scene announces it too. Only then comes the « décision requise » (decision needed) pause, with every decision requested on that question, one or more. An agreement reached during cross-reading does not stop anything either: the decision comes first. When no decision is requested, nothing changes: an agreement can conclude as soon as one of them answers `[ACCORD]` to the other's relay.
 
+[![Claude reads Codex’s reply, changes its recommendation from “Panier Commun” to “Pense au pain”, and leaves the final choice to the user](docs/images/pense-au-pain.gif)](docs/images/pense-au-pain.mp4)
+
+*Captures from a real exchange ([MP4 video](docs/images/pense-au-pain.mp4)). Asked to name a family shopping-list app, Claude proposed « Panier Commun ». After reading Codex's « Pense au pain » and its slogan, it weighs the strongest objection, sets it aside and recommends Codex's name. The scene then hands the choice to you: « DÉCISION REQUISE ». In that project, the pair is named Alma and Milo.*
+
 **You decide in the pane of your choice.** If Sam asks the question and you answer in Dario's pane, Sam & Dario adds Sam's decision, which Dario has not read yet, at the top of your message. A decision too long to be attached (beyond about 9,000 characters) is never cut: the status bar tells you where to answer instead, for example « décision de Sam : réponds chez lui » (Sam's decision: answer in his pane). If very long answers were shortened in the relays, the status bar says so: « lecture croisée incomplète : la suite est dans le terminal » (incomplete cross-reading: the rest is in the terminal).
 
 ## Asking both
@@ -276,7 +284,11 @@ Coller and Recoller act on the active pane: click in Claude's or Codex's pane fi
 
 ### The scene
 
+![Dario, the orange character for Claude, and Sam, the blue character for Codex](docs/images/sam-et-dario.png)
+
 The scene shows the exchange at a glance, in the style of 16-bit video games. Dario (Claude) and Sam (Codex) appear as pixel characters, each with its latest answer in a speech bubble above its head. It lives in a second window. To switch from the terminals to the scene and back, click the purple button on the left of the second status line (« ▶ Scène », then « ◀ Terminaux »), or type `^b v`.
+
+![The scene during cross-reading: each character's latest answer in a bubble, the « LECTURE CROISÉE » banner at the top and the status bar at the bottom](docs/images/scene.png)
 
 - **The bubbles** take all the space above the characters. An answer longer than its bubble scrolls with the mouse wheel, or with two fingers on a trackpad: point at the left bubble for Claude, the right one for Codex. A bar on the right edge shows where you are; « ▲ » means there is text above, « ▼ molette pour la suite » (wheel for more) means there is text below. Each new answer is shown from its start. Bold, inline code and Markdown links are shown without their markup: a link shows only its text.
 - **Under each character**, its name and what it is doing: « rédige sa réponse », « attend le relais », « Entrée attendue »… The `●` marks the assistant being waited on.
