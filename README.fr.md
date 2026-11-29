@@ -1,8 +1,8 @@
 # Sam & Dario
 
-[![Claude Code et Codex répondent côte à côte, puis lisent la réponse de l’autre dans la scène 16 bits](docs/images/demo.gif)](docs/images/demo.mp4)
+[![Claude Code et Codex répondent côte à côte, puis lisent la réponse de l’autre dans la scène 16 bits](docs/images/demo.gif)](docs/images/demo.mp4?raw=true)
 
-[English](README.md) · **Français** · [Voir la démo en MP4 (temps d’attente raccourcis)](docs/images/demo.mp4)
+[English](README.md) · **Français** · [Télécharger la démo (MP4, temps d’attente raccourcis)](docs/images/demo.mp4?raw=true)
 
 *Claude Code (Tic) et Codex (Tac) proposent « Annuler » quand on vide une liste de courses partagée. En lisant la réponse de Codex, Claude remarque que la personne au magasin pourrait voir sa liste disparaître sur son téléphone sans avoir accès au bouton « Annuler ».*
 
@@ -198,9 +198,9 @@ Ne colle pas le même texte dans les deux panneaux : Sam & Dario y verrait deux 
 
 **Lecture croisée.** À chaque question, s’ils te demandent une décision avant de s’être lus, Sam & Dario ne s’arrête pas tout de suite. Il fait d’abord lire à chacun l’avis de l’autre : deux relais, puis la réponse au second. La barre affiche alors « lecture croisée avant ta décision », et la scène l’annonce aussi. Ensuite seulement vient la pause « décision requise », avec toutes les décisions demandées sur la question, une ou plusieurs. Un accord trouvé pendant la lecture croisée n’arrête rien non plus : la décision passe d’abord. Sans décision demandée, rien ne change : un accord peut conclure dès que l’un a répondu `[ACCORD]` au relais de l’autre.
 
-[![Claude lit la réponse de Codex, passe de « Panier Commun » à « Pense au pain », puis laisse le choix final à l’utilisateur](docs/images/pense-au-pain.gif)](docs/images/pense-au-pain.mp4)
+[![Claude lit la réponse de Codex, passe de « Panier Commun » à « Pense au pain », puis laisse le choix final à l’utilisateur](docs/images/pense-au-pain.gif)](docs/images/pense-au-pain.mp4?raw=true)
 
-*Captures d’un vrai échange ([vidéo MP4](docs/images/pense-au-pain.mp4)). Pour nommer une appli de liste de courses familiale, Claude avait proposé « Panier Commun ». Après avoir lu « Pense au pain » et le slogan de Codex, il examine l’objection la plus forte, l’écarte et recommande le nom de Codex. La scène te rend alors le choix : « DÉCISION REQUISE ». Dans ce projet, le binôme s’appelle Alma et Milo.*
+*Dans ces captures d’un vrai échange, Claude (Alma) propose « Panier Commun » pour une appli de liste de courses familiale. Codex (Milo) propose « Pense au pain ». Claude se demande si ce nom évoque une appli de rappels. Le slogan lève son objection. Il recommande « Pense au pain » et la scène affiche « DÉCISION REQUISE » pour te laisser trancher.* [Télécharger le clip (MP4)](docs/images/pense-au-pain.mp4?raw=true)
 
 **Tu tranches dans le panneau de ton choix.** Si Sam pose la question et que tu réponds chez Dario, Sam & Dario joint à ton message, en tête, la décision de Sam que Dario n’a pas encore lue. Une décision trop longue pour être jointe (au-delà d’environ 9 000 caractères) n’est jamais coupée : la barre te dit alors chez qui répondre, par exemple « décision de Sam : réponds chez lui ». Si des réponses très longues ont été raccourcies dans les relais, la barre l’indique : « lecture croisée incomplète : la suite est dans le terminal ».
 

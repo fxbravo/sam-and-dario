@@ -15,6 +15,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import samdario
 from samdario import cli, state
@@ -136,12 +137,12 @@ class LinksTest(unittest.TestCase):
             for target in re.findall(r"\]\(([^)\s]+)\)", document.read_text(encoding="utf-8")):
                 if target.startswith(("http://", "https://", "mailto:")):
                     continue
-                file, _, anchor = target.partition("#")
-                destination = (document.parent / file).resolve() if file else document
+                url = urlsplit(target)
+                destination = (document.parent / url.path).resolve() if url.path else document
                 with self.subTest(document=name, link=target):
                     self.assertTrue(destination.exists())
-                    if anchor:
-                        self.assertIn(anchor, self.anchors(destination))
+                    if url.fragment:
+                        self.assertIn(url.fragment, self.anchors(destination))
 
 
 class OldSqliteTest(unittest.TestCase):

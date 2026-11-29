@@ -1,8 +1,8 @@
 # Sam & Dario
 
-[![Claude Code and Codex answer side by side, then read each other’s replies in the 16-bit scene](docs/images/demo.gif)](docs/images/demo.mp4)
+[![Claude Code and Codex answer side by side, then read each other’s replies in the 16-bit scene](docs/images/demo.gif)](docs/images/demo.mp4?raw=true)
 
-**English** · [Français](README.fr.md) · [Watch the demo in French (MP4, waits shortened)](docs/images/demo.mp4)
+**English** · [Français](README.fr.md) · [Download the demo (MP4, in French, waits shortened)](docs/images/demo.mp4?raw=true)
 
 *Claude Code (Tic) and Codex (Tac) both suggest Undo when someone clears a shared shopping list. After reading Codex’s reply, Claude points out that the shopper could see the list disappear on their phone without having access to Undo.*
 
@@ -200,9 +200,9 @@ Do not paste the same text into both panes: Sam & Dario would see two separate r
 
 **Cross-reading.** On each question, if they ask you for a decision before reading each other, Sam & Dario does not stop right away. It first has each one read the other's view: two relays, then the answer to the second. The status bar then shows « lecture croisée avant ta décision » (cross-reading before your decision), and the scene announces it too. Only then comes the « décision requise » (decision needed) pause, with every decision requested on that question, one or more. An agreement reached during cross-reading does not stop anything either: the decision comes first. When no decision is requested, nothing changes: an agreement can conclude as soon as one of them answers `[ACCORD]` to the other's relay.
 
-[![Claude reads Codex’s reply, changes its recommendation from “Panier Commun” to “Pense au pain”, and leaves the final choice to the user](docs/images/pense-au-pain.gif)](docs/images/pense-au-pain.mp4)
+[![Claude reads Codex’s reply, changes its recommendation from “Panier Commun” to “Pense au pain”, and leaves the final choice to the user](docs/images/pense-au-pain.gif)](docs/images/pense-au-pain.mp4?raw=true)
 
-*Captures from a real exchange ([MP4 video](docs/images/pense-au-pain.mp4)). Asked to name a family shopping-list app, Claude proposed « Panier Commun ». After reading Codex's « Pense au pain » and its slogan, it weighs the strongest objection, sets it aside and recommends Codex's name. The scene then hands the choice to you: « DÉCISION REQUISE ». In that project, the pair is named Alma and Milo.*
+*Screenshots from a real exchange about naming a family shopping-list app. Claude (Alma) suggests “Panier Commun” (“Shared Basket”). Codex (Milo) suggests “Pense au pain” (“Don’t forget the bread”). Claude wonders if the name sounds like a reminder app, then decides the slogan makes its purpose clear. It recommends Codex’s name, and the scene pauses for your decision.* [Download the clip (MP4)](docs/images/pense-au-pain.mp4?raw=true)
 
 **You decide in the pane of your choice.** If Sam asks the question and you answer in Dario's pane, Sam & Dario adds Sam's decision, which Dario has not read yet, at the top of your message. A decision too long to be attached (beyond about 9,000 characters) is never cut: the status bar tells you where to answer instead, for example « décision de Sam : réponds chez lui » (Sam's decision: answer in his pane). If very long answers were shortened in the relays, the status bar says so: « lecture croisée incomplète : la suite est dans le terminal » (incomplete cross-reading: the rest is in the terminal).
 
