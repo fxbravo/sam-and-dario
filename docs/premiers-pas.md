@@ -6,7 +6,7 @@ Ce guide te fait essayer Sam & Dario sur un projet fictif, en quatre étapes : u
 
 ## Avant de commencer
 
-Pour n’installer que Docker, suis [Lancer dans Docker](../README.fr.md#lancer-dans-docker) au lieu des étapes ci-dessous. Ensuite, là où ce guide lance `samdario`, lance la commande `docker run` de cette section, depuis le même dossier.
+Pour utiliser Docker, suis les instructions du README. À chaque étape où ce guide lance `samdario`, monte le dossier de l’étape dans `/work` avec la commande Compose ou `docker run`. [Lancer dans Docker](../README.fr.md#lancer-dans-docker)
 
 Sous Windows, fais tout dans [WSL](https://learn.microsoft.com/windows/wsl/install) (le sous-système Windows pour Linux), comme sous Linux : lance `wsl --install` dans PowerShell en administrateur, puis ouvre **Ubuntu** depuis le menu Démarrer. Python et pipx s’installent dans Ubuntu, pas sous Windows. La section [Installation](../README.fr.md#installation) donne les commandes pour Ubuntu, et une façon d’installer sans pipx.
 

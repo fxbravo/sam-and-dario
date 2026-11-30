@@ -5,8 +5,10 @@ tests (`python3 -m pip install -e .` dans un environnement virtuel, voir CONTRIB
 """
 
 import json
+import os
 import re
 import shlex
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -115,6 +117,73 @@ class WorkflowTest(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertIn(expected, workflow)
         self.assertNotIn("ubuntu-latest", workflow)  # Ubuntu 26.04 ne fournit plus CPython 3.9
+
+
+@unittest.skipUnless(shutil.which("docker"), "Docker Compose requis")
+class ComposeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if subprocess.run(["docker", "compose", "version"], capture_output=True).returncode:
+            raise unittest.SkipTest("Docker Compose requis")
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="samdario projet $")
+        self.addCleanup(directory.cleanup)
+        self.project = str(Path(directory.name).resolve())
+
+    def config(self, **settings):
+        env = {k: v for k, v in os.environ.items() if k not in ("SAMDARIO_PROJECT_DIR", "SAMDARIO_NAME")}
+        return subprocess.run(
+            ["docker", "compose", "--env-file", os.devnull, "-f", str(ROOT / "compose.yaml"), "config", "--format", "json"],
+            cwd=self.project, env={**env, **settings}, capture_output=True, text=True,
+        )
+
+    def test_project_and_home_mounts_from_another_folder(self):
+        result = self.config(SAMDARIO_PROJECT_DIR=self.project, SAMDARIO_NAME="test")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = json.loads(result.stdout)
+        service = config["services"]["samdario"]
+        mounts = {mount["target"]: mount for mount in service["volumes"]}
+        work = mounts["/work"]
+        self.assertEqual(work["type"], "bind")
+        # Compose peut doubler les dollars dans sa sortie pour qu'elle soit réutilisable comme fichier Compose.
+        for rendered, path in ((work["source"], self.project), (service["build"]["context"], str(ROOT))):
+            self.assertIn(rendered, (path, path.replace("$", "$$")))
+        self.assertFalse(work.get("read_only", False))
+        home = mounts["/home/samdario"]
+        self.assertEqual(home["type"], "volume")
+        self.assertEqual(config["volumes"][home["source"]]["name"], "samdario-test-home")
+
+    def test_config_requires_both_settings_even_with_a_compose_project_name(self):
+        (Path(self.project) / ".env").write_text("SAMDARIO_NAME=another\nSAMDARIO_PROJECT_DIR=.\n", encoding="utf-8")
+        valid = {"SAMDARIO_PROJECT_DIR": self.project, "SAMDARIO_NAME": "test"}
+        for key in valid:
+            for value in (None, ""):
+                with self.subTest(key=key, value=value):
+                    settings = valid.copy()
+                    if value is None:
+                        del settings[key]
+                    else:
+                        settings[key] = value
+                    result = self.config(COMPOSE_PROJECT_NAME="outer", **settings)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(key, result.stderr)
+
+    def test_volume_names_stay_distinct_with_the_same_compose_project_name(self):
+        for name in ("first", "second"):
+            with self.subTest(name=name):
+                result = self.config(SAMDARIO_PROJECT_DIR=self.project, SAMDARIO_NAME=name, COMPOSE_PROJECT_NAME="outer")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(json.loads(result.stdout)["volumes"]["home"]["name"], f"samdario-{name}-home")
+
+    def test_service_rejects_a_relative_path_before_starting_samdario(self):
+        result = self.config(SAMDARIO_PROJECT_DIR=".", SAMDARIO_NAME="test")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        entrypoint = json.loads(result.stdout)["services"]["samdario"]["entrypoint"]
+        self.assertTrue(entrypoint)
+        run = subprocess.run([*entrypoint, "--version"], cwd=self.project, capture_output=True, text=True)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("SAMDARIO_PROJECT_DIR", run.stderr)
 
 
 class LinksTest(unittest.TestCase):

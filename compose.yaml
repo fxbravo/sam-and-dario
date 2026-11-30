@@ -1,0 +1,36 @@
+name: "samdario-${SAMDARIO_NAME:?choose a unique name for this project}"
+
+services:
+  samdario:
+    build:
+      context: .
+      args:
+        SAMDARIO_UID: "${SAMDARIO_UID:-1000}"
+        SAMDARIO_GID: "${SAMDARIO_GID:-1000}"
+    image: samdario:local
+    pull_policy: never
+    init: true
+    stdin_open: true
+    tty: true
+    volumes:
+      - type: bind
+        source: &project_dir "${SAMDARIO_PROJECT_DIR:?set the absolute path of your project}"
+        target: /work
+        bind:
+          create_host_path: false
+      - home:/home/samdario
+    # Compose resolves relative bind sources against this file. Check the original path before starting either assistant.
+    entrypoint:
+      - python3
+      - -Ic
+      - |
+        import os
+        import sys
+        if not os.path.isabs(sys.argv[1]):
+            sys.exit("SAMDARIO_PROJECT_DIR must be an absolute path")
+        os.execvp("samdario", ["samdario", *sys.argv[2:]])
+      - *project_dir
+
+volumes:
+  home:
+    name: "samdario-${SAMDARIO_NAME:?choose a unique name for this project}-home"

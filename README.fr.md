@@ -124,19 +124,29 @@ Pour travailler sur Sam & Dario lui-même, voir [CONTRIBUTING.md](CONTRIBUTING.m
 
 Si tu préfères n’installer que [Docker](https://docs.docker.com/get-started/get-docker/), le `Dockerfile` du dépôt construit une image avec tmux 3.6, Claude Code, Codex CLI et Sam & Dario. Il a été essayé avec Docker Desktop sur un Mac à puce Apple. L’image occupe environ 2,5 Go.
 
-Construis l’image une fois, depuis une copie du dépôt :
+Clone Sam & Dario en dehors du projet que tu veux monter. L’exemple utilise `~/Dev/sam-and-dario`. Si ton clone se trouve ailleurs, adapte le chemin de `compose.yaml` après `-f` dans la commande de lancement.
 
 ```sh
-git clone https://github.com/fxbravo/sam-and-dario.git
-cd sam-and-dario
-docker build -t samdario:local --build-arg SAMDARIO_UID="$(id -u)" --build-arg SAMDARIO_GID="$(id -g)" .
+git clone https://github.com/fxbravo/sam-and-dario.git "$HOME/Dev/sam-and-dario"
 ```
 
-Les deux options `--build-arg` donnent au conteneur tes identifiants d’utilisateur et de groupe : les fichiers que les assistants écrivent dans ton projet t’appartiennent.
-
-Lance ensuite Sam & Dario depuis le dossier de ton projet :
+Depuis n’importe quel terminal, place-toi dans ton projet. Les deux réglages obligatoires sont son chemin absolu (`SAMDARIO_PROJECT_DIR`) et un nom unique (`SAMDARIO_NAME`). Choisis un nom en minuscules et réutilise-le à chaque session pour retrouver le même volume.
 
 ```sh
+cd ~/Dev/MonProjet &&
+  SAMDARIO_PROJECT_DIR="$(pwd -P)" SAMDARIO_NAME=monprojet \
+  SAMDARIO_UID="$(id -u)" SAMDARIO_GID="$(id -g)" \
+  docker compose --env-file /dev/null -f "$HOME/Dev/sam-and-dario/compose.yaml" run --rm --build samdario --max 6
+```
+
+Au premier lancement, `--build` construit l’image avec tes identifiants d’utilisateur et de groupe. Tu peux retirer cette option aux lancements suivants. La commande utilise le fichier Compose du clone et ignore le `.env` du projet.
+
+Le dossier donné par `pwd -P` est monté en lecture et écriture dans `/work`. Compose résout les chemins relatifs depuis le clone, donc le service vérifie que le chemin fourni est absolu avant de lancer les assistants. Le volume `samdario-monprojet-home`, monté dans `/home/samdario`, garde leurs connexions et leurs réglages. [Fichier Compose](compose.yaml)
+
+**Avec `docker run`.** Pour construire et lancer la même image avec la CLI Docker, pars du clone puis place-toi dans ton projet.
+
+```sh
+docker build -t samdario:local --build-arg SAMDARIO_UID="$(id -u)" --build-arg SAMDARIO_GID="$(id -g)" .
 cd ~/Dev/MonProjet
 docker run --rm -it --init \
   --mount "type=bind,src=$(pwd -P),dst=/work" \
@@ -144,8 +154,9 @@ docker run --rm -it --init \
   samdario:local --max 6
 ```
 
-- Le dossier du projet est monté dans `/work`, et les assistants peuvent le modifier. Ils le voient sous ce nom : un chemin absolu qu’ils écrivent, comme `/work/index.html`, n’existe pas sur ton ordinateur, alors que les liens relatifs fonctionnent. Les options placées après `samdario:local` vont à Sam & Dario.
-- Le volume, ici `samdario-monprojet-home`, garde les connexions et les réglages des deux assistants d’une session à l’autre. Donne à chaque projet son propre nom de volume.
+Les deux exemples utilisent le même volume personnel. Si `docker run` l’a créé en premier, Compose signale que le volume existe déjà et reprend son contenu.
+
+Dans le conteneur, un chemin absolu comme `/work/index.html` désigne le fichier `index.html` de ton projet sur l’hôte. Les liens relatifs fonctionnent des deux côtés. Les arguments placés après le service Compose `samdario` ou l’image `samdario:local` vont à Sam & Dario.
 
 Au premier lancement, connecte les deux assistants dans leurs panneaux. Le conteneur ne peut pas ouvrir ton navigateur :
 
@@ -154,7 +165,7 @@ Au premier lancement, connecte les deux assistants dans leurs panneaux. Le conte
 
 **Ce que le conteneur protège.** Les assistants ne voient que le projet monté et le volume : ni le reste de tes fichiers, ni tes clés SSH. Le conteneur ne restreint pas l’accès à Internet. Codex y tourne sans son propre bac à sable, qui ne peut pas démarrer dans un conteneur aux permissions ordinaires : dans le conteneur, il peut lancer des commandes et joindre Internet sans demander. Les deux assistants peuvent lire les jetons de connexion gardés dans le volume.
 
-**Pour mettre à jour** : dans ta copie du dépôt, lance `git pull`, puis à nouveau la commande `docker build`. Les volumes gardent tes connexions. L’image fixe Claude Code 2.1.332 et Codex CLI 0.172.0, et coupe la mise à jour automatique de Claude Code. Pour d’autres versions, ajoute `--build-arg CLAUDE_CODE_VERSION=…` ou `--build-arg CODEX_VERSION=…` à `docker build`.
+**Pour mettre à jour.** Lance `git pull` dans le clone puis relance Compose depuis ton projet avec `--build`, ou reprends la commande `docker build` depuis le clone. Les volumes gardent tes connexions. L’image fixe Claude Code 2.1.332 et Codex CLI 0.172.0, et coupe la mise à jour automatique de Claude Code. Pour d’autres versions, ajoute `--build-arg CLAUDE_CODE_VERSION=…` ou `--build-arg CODEX_VERSION=…` à `docker build` et utilise l’image ainsi construite en retirant `--build` au lancement avec Compose.
 
 ## Lancer Sam & Dario
 

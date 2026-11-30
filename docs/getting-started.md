@@ -8,7 +8,7 @@ Sam & Dario's interface is in French. Each on-screen label is shown below as it 
 
 ## Before you start
 
-To install nothing but Docker, follow [Running in Docker](../README.md#running-in-docker) instead of the steps below. Then, wherever this guide runs `samdario`, run that section's `docker run` command from the same folder.
+To use Docker, follow the Docker instructions in the README. Wherever this guide runs `samdario`, mount the folder for that step at `/work` using the Compose or `docker run` command. [Running in Docker](../README.md#running-in-docker)
 
 On Windows, do everything inside [WSL](https://learn.microsoft.com/windows/wsl/install) (Windows Subsystem for Linux), as on Linux: run `wsl --install` in PowerShell as administrator, then open **Ubuntu** from the Start menu. Python and pipx are installed inside Ubuntu, not on Windows. The [Installation](../README.md#installation) section gives the commands for Ubuntu, and a way to install without pipx.
 

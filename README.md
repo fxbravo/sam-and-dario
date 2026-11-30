@@ -126,19 +126,29 @@ To work on Sam & Dario itself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 If you would rather install nothing but [Docker](https://docs.docker.com/get-started/get-docker/), the repository's `Dockerfile` builds an image with tmux 3.6, Claude Code, Codex CLI and Sam & Dario. It was tried with Docker Desktop on a Mac with Apple silicon. The image takes about 2.5 GB.
 
-Build the image once, from a copy of the repository:
+Clone Sam & Dario outside the project you want to mount. This example uses `~/Dev/sam-and-dario`. If your clone is elsewhere, adjust the path to `compose.yaml` after `-f` in the launch command.
 
 ```sh
-git clone https://github.com/fxbravo/sam-and-dario.git
-cd sam-and-dario
-docker build -t samdario:local --build-arg SAMDARIO_UID="$(id -u)" --build-arg SAMDARIO_GID="$(id -g)" .
+git clone https://github.com/fxbravo/sam-and-dario.git "$HOME/Dev/sam-and-dario"
 ```
 
-The two `--build-arg` options give the container your user and group IDs, so that the files the assistants write in your project belong to you.
-
-Then launch Sam & Dario from your project folder:
+From any terminal, switch to your project. The two required settings are its absolute path (`SAMDARIO_PROJECT_DIR`) and a unique name (`SAMDARIO_NAME`). Choose a lowercase name and reuse it each session to keep the same volume.
 
 ```sh
+cd ~/Dev/MyProject &&
+  SAMDARIO_PROJECT_DIR="$(pwd -P)" SAMDARIO_NAME=myproject \
+  SAMDARIO_UID="$(id -u)" SAMDARIO_GID="$(id -g)" \
+  docker compose --env-file /dev/null -f "$HOME/Dev/sam-and-dario/compose.yaml" run --rm --build samdario --max 6
+```
+
+On the first run, `--build` builds the image with your user and group IDs. You can omit this option on later runs. The command uses the clone's Compose file and ignores the project's `.env` file.
+
+The folder returned by `pwd -P` is mounted at `/work` for reading and writing. Compose resolves relative paths against the clone, so the service checks that the supplied path is absolute before starting the assistants. The volume `samdario-myproject-home` is mounted at `/home/samdario` and keeps their sign-ins and settings. [Compose file](compose.yaml)
+
+**Using `docker run`.** To build and run the same image with the Docker CLI, start in the clone and then switch to your project folder.
+
+```sh
+docker build -t samdario:local --build-arg SAMDARIO_UID="$(id -u)" --build-arg SAMDARIO_GID="$(id -g)" .
 cd ~/Dev/MyProject
 docker run --rm -it --init \
   --mount "type=bind,src=$(pwd -P),dst=/work" \
@@ -146,8 +156,9 @@ docker run --rm -it --init \
   samdario:local --max 6
 ```
 
-- The project folder is mounted at `/work`, and the assistants can edit it. They see it under that name: an absolute path they write, such as `/work/index.html`, does not exist on your computer, while relative links work. Options after `samdario:local` go to Sam & Dario.
-- The volume, here `samdario-myproject-home`, keeps both assistants' sign-ins and settings between sessions. Give each project its own volume name.
+Both examples use the same home volume. If `docker run` created it first, Compose reports that the volume already exists and reuses its contents.
+
+Inside the container, an absolute path such as `/work/index.html` refers to `index.html` in your project on the host. Relative links work in both places. Arguments after the Compose service `samdario` or the image `samdario:local` go to Sam & Dario.
 
 On the first launch, sign in to both assistants in their panes. The container cannot open your browser:
 
@@ -156,7 +167,7 @@ On the first launch, sign in to both assistants in their panes. The container ca
 
 **What the container protects.** The assistants see only the mounted project and the volume: not the rest of your files, nor your SSH keys. The container does not restrict Internet access. Codex runs without its own sandbox, which cannot start in a container with ordinary permissions: inside the container, it can run commands and reach the Internet without asking. Both assistants can read the sign-in tokens stored in the volume.
 
-**Updating**: in your copy of the repository, run `git pull`, then the `docker build` command again. The volumes keep your sign-ins. The image pins Claude Code 2.1.332 and Codex CLI 0.172.0, and turns off Claude Code's automatic updates. For other versions, add `--build-arg CLAUDE_CODE_VERSION=…` or `--build-arg CODEX_VERSION=…` to `docker build`.
+**Updating.** Run `git pull` in the clone, then run Compose again from your project with `--build`, or repeat the `docker build` command in the clone. The volumes keep your sign-ins. The image pins Claude Code 2.1.332 and Codex CLI 0.172.0, and turns off Claude Code's automatic updates. For other versions, add `--build-arg CLAUDE_CODE_VERSION=…` or `--build-arg CODEX_VERSION=…` to `docker build` and omit `--build` when launching that image with Compose.
 
 ## Launching Sam & Dario
 
