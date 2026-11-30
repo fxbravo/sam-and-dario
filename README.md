@@ -182,6 +182,20 @@ You need the `tmux`, `claude` and `codex` commands in your PATH. Sam & Dario the
 
 In a new folder, read Claude's trust screen before pressing **Enter**. Choosing **No, exit** closes Claude. If you trust the project and want to open it, select the matching option.
 
+### Codex on an Ollama server
+
+With `samdario --ollama`, Codex stays in the right pane, but its answers come from a model on your [Ollama](https://ollama.com) server, on your computer or elsewhere. Claude, on the left, does not change. Your Codex configuration is left alone: Sam & Dario passes the server and the model to Codex when it starts. In this mode, Codex does not get your ChatGPT account's apps (connectors such as GitHub): with the connectors of the account we measured it on, their tools alone took about 65,000 tokens of context in every request. It does not get web search either: with Ollama, searches go through ollama.com and fail (« This model requires an Ollama account ») unless the server is signed in to an Ollama account.
+
+On the first launch, Sam & Dario asks three questions in the terminal (in French):
+
+- **The server** (« Serveur Ollama »), for example `https://ollama.example.org`. Enter keeps the suggested address: the one in `ANTHROPIC_BASE_URL` if you exported it for Claude Code, otherwise `http://localhost:11434`. If the server needs a token, then give the name of the environment variable that holds it, for example `OLLAMA_TOKEN` (Enter if none). Sam & Dario only saves that name.
+- **The model**: a numbered list of the server's models, with their temperature and context when they set them. You can also type a name, for example `qwen3.8:27b`, if the server does not publish its list. `s` goes back to the server.
+- **A variant**, if you type `v`: a base model, a temperature and/or a context size. Codex sends neither to Ollama, so Sam & Dario creates a model on the server that sets them, named after them and followed by a random key (`samdario/qwen3.8-27b-t0.2-ctx65536-1a2b3c4d5e6f7a8b`), after you confirm. Each `v` creates a new variant; Sam & Dario picks a new name and checks that it is free just before creating it. To use it again, press Enter on the next launch, or pick it from the server's list. A variant's temperature only applies from Ollama 0.40.14 on; Sam & Dario warns you if the server is older.
+
+On later launches, one line recalls the choice: **Enter** keeps it, **m** picks another model, **s** another server. The right pane's title always shows the model and the server, for example « Codex · qwen3.8:27b @ ollama.example.org ».
+
+The choice is saved in `~/.config/samdario/ollama.json` (or `$XDG_CONFIG_HOME/samdario/ollama.json`), outside the project, so an assistant that edits the project does not change where its messages go. In Docker, this file is in the home volume, which the assistants can reach: check the line showing the choice at each launch. The server receives everything Codex reads and writes in the project; prefer an `https://` address outside your local network. In [Docker](#running-in-docker), `localhost` means the container: for Ollama installed on your computer, use `http://host.docker.internal:11434`.
+
 ## One team per project
 
 The first time you launch Sam & Dario in a project, it asks for a first name for each assistant, before the question: « Prénom de Claude : », then « Prénom de Codex : ». Leave the first one empty to skip names: the session then runs without names and nothing is created. A name fits on one line, has at most 30 characters, and the two must differ. It cannot be "Claude" or "Codex".

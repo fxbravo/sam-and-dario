@@ -17,6 +17,7 @@ from typing import Optional
 from . import auto as auto
 from . import bar as bar
 from . import export as export
+from . import ollama as ollama_server
 from . import scene as scene
 from . import rules as rules
 from . import team as team
@@ -196,7 +197,7 @@ def codex_hook_settings():
     return {"command": command, "overrides": overrides}
 
 
-def agent_command(state, agent, question, names=None, rules="", codex_existing=""):
+def agent_command(state, agent, question, names=None, rules="", codex_existing="", ollama=None):
     # Le dossier de session passe par SAMDARIO_STATE pour que la commande des hooks reste fixe.
     rules_text = instructions(agent, names or dict(NAMES), rules)
     callback = [*COMMAND, "_event", agent]
@@ -212,6 +213,8 @@ def agent_command(state, agent, question, names=None, rules="", codex_existing="
     notify = json.dumps(callback, ensure_ascii=False)
     # Une chaîne JSON est une chaîne TOML valide ; la commande des hooks reste inchangée (pas de nouvelle revue).
     overrides = ["codex", "--no-daemon", "-c", f"notify={notify}", *codex_hook_settings()["overrides"]]
+    if ollama is not None:  # panneau de droite sur un serveur Ollama ; sans lui, la commande reste identique
+        overrides += ollama_server.codex_overrides(ollama)
     if codex_existing is None:  # consigne native illisible : ne jamais la remplacer sans l'avoir lue
         return [*overrides, "--", question]
     # L'option remplace la consigne développeur du projet : la reprendre devant celle de Sam & Dario.
@@ -337,7 +340,8 @@ def ended(state: Path) -> None:
         tmux(state, "kill-session", "-t", SESSION)
 
 
-def start(question: str, max_relays: int = 8, names: Optional[dict] = None, rules: str = "") -> None:
+def start(question: str, max_relays: int = 8, names: Optional[dict] = None, rules: str = "",
+          ollama: Optional[ollama_server.Settings] = None) -> None:
     for program in ("tmux", "claude", "codex"):
         if not shutil.which(program):
             raise ValueError(f"Programme introuvable dans le PATH : {program}")
@@ -350,6 +354,8 @@ def start(question: str, max_relays: int = 8, names: Optional[dict] = None, rule
         with transaction(state) as db:
             number = share(db, dict.fromkeys(NAMES, question))
             team.store(db, names or dict(NAMES), rules)
+            if ollama is not None:
+                ollama_server.store(db, ollama)
             put(db, autostart=1)  # l'auto démarre seul dès que les deux premières réponses sont arrivées
         (state / "question").write_text(question, encoding="utf-8")
         try:
@@ -365,7 +371,10 @@ def start(question: str, max_relays: int = 8, names: Optional[dict] = None, rule
                     raise RuntimeError("tmux n’a pas renvoyé l’identifiant du panneau.")
                 panes[pane] = agent
                 # tmux affiche la valeur de l'option telle quelle : un # du prénom n'est pas réinterprété.
-                tmux(state, "set-option", "-p", "-t", pane, "@samdario", team.title(agent, names or dict(NAMES)))
+                title = team.title(agent, names or dict(NAMES))
+                if agent == "codex" and ollama is not None:  # on voit toujours qui répond à droite
+                    title += f" · {ollama_server.label(ollama)}"
+                tmux(state, "set-option", "-p", "-t", pane, "@samdario", title)
                 tmux(state, "set-option", "-p", "-t", pane, "@samdario_colour", bar.COLOURS[agent])
             (state / "panes.json").write_text(json.dumps(panes))
             tmux(state, "set-option", "-w", "pane-border-status", "top")
@@ -409,6 +418,8 @@ def parse(args: list[str]) -> argparse.Namespace:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--max", metavar="N", type=int, default=8,
                         help="nombre maximum de relais par activation du mode auto (défaut 8)")
+    parser.add_argument("--ollama", action="store_true",
+                        help="Codex répond avec un modèle d'un serveur Ollama (choisi au premier lancement)")
     parser.add_argument("question", nargs="?", help="première demande, envoyée aux deux")
     options = parser.parse_args(args)
     if options.max < 1:
@@ -420,6 +431,8 @@ def parse(args: list[str]) -> argparse.Namespace:
         options.rules = team.charter_rules(Path.cwd())
         for warning in team.charter_warnings(Path.cwd()):
             print(warning)
+    # Serveur et modèle après les prénoms, avant la demande ; sans terminal, le choix enregistré est repris.
+    options.ollama = ollama_server.setup(interactive=sys.stdin.isatty()) if options.ollama else None
     question = options.question if options.question is not None else input("Demande commune aux deux : ")
     while not any(char.isprintable() and not char.isspace() for char in question):
         if options.question is not None:
@@ -484,8 +497,9 @@ def main(args):
             question = prompt(question, agent, int(round_id[0]))
         with transaction(state) as db:
             names, rules, cwd = team.names_of(db), team.rules_of(db), get(db, "cwd")
+            ollama = ollama_server.of(db)
         existing = codex_existing(cwd) if agent == "codex" else ""
-        command = agent_command(state, agent, question, names, rules, existing)
+        command = agent_command(state, agent, question, names, rules, existing, ollama)
         os.execvpe(command[0], command, {**os.environ, STATE_VARIABLE: str(state.resolve())})
     elif len(args) == 2 and args[0] == "_status":
         folder = Path(args[1])
@@ -506,7 +520,8 @@ def main(args):
         display_result(Path(directory), relay, pane, bool(option))
     else:
         options = parse(args)
-        start(options.question, max_relays=options.max, names=options.names, rules=options.rules)
+        start(options.question, max_relays=options.max, names=options.names, rules=options.rules,
+              ollama=options.ollama)
 
 
 def run() -> None:

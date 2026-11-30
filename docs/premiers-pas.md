@@ -10,7 +10,7 @@ Pour utiliser Docker, suis les instructions du README. À chaque étape où ce g
 
 Sous Windows, fais tout dans [WSL](https://learn.microsoft.com/windows/wsl/install) (le sous-système Windows pour Linux), comme sous Linux : lance `wsl --install` dans PowerShell en administrateur, puis ouvre **Ubuntu** depuis le menu Démarrer. Python et pipx s’installent dans Ubuntu, pas sous Windows. La section [Installation](../README.fr.md#installation) donne les commandes pour Ubuntu, et une façon d’installer sans pipx.
 
-Installe tmux, Claude Code, Codex CLI et pipx, connecte les deux assistants avec tes propres comptes, puis installe Sam & Dario. La section [Installation](../README.fr.md#installation) du README donne les commandes ; sur un Mac avec Homebrew :
+Installe tmux, Claude Code, Codex CLI et pipx, connecte les deux assistants avec tes propres comptes, puis installe Sam & Dario. Pour que Codex réponde avec un modèle de ton serveur Ollama, voir [Codex sur un serveur Ollama](../README.fr.md#codex-sur-un-serveur-ollama). La section [Installation](../README.fr.md#installation) du README donne les commandes ; sur un Mac avec Homebrew :
 
 ```sh
 brew install tmux pipx

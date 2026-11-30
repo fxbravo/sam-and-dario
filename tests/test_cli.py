@@ -285,7 +285,8 @@ class LaunchQuestionTest(unittest.TestCase):
                 patch("samdario.cli.start") as start:
             samdario.main([])
         self.assertEqual(read.call_count, 3)
-        start.assert_called_once_with(question, max_relays=8, names={"claude": "Claude", "codex": "Codex"}, rules="")
+        start.assert_called_once_with(question, max_relays=8, names={"claude": "Claude", "codex": "Codex"}, rules="",
+                                      ollama=None)
 
     def test_control_only_argument_is_rejected_without_prompting(self):
         with patch("builtins.input") as read, patch("samdario.cli.start") as start, patch("sys.stderr"):

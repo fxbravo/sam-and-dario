@@ -9,6 +9,7 @@ All notable changes to Sam & Dario are documented here. The format follows [Keep
 - The README opens with a recording of a real exchange, and shows the terminals, cross-reading and the scene in their sections (GIFs and MP4 videos in `docs/images/`).
 - A `Dockerfile` to run Sam & Dario, Claude Code and Codex CLI in a container, with only Docker installed. The README explains how to build and launch it, and what the container protects.
 - Docker Compose mounts the working project at `/work` and keeps both assistants' sign-ins in a named volume per project. [Compose file](compose.yaml)
+- `samdario --ollama` runs Codex on a model from an Ollama server. The first launch asks for the server, the model and, if wanted, a variant with its own temperature and context; later launches can switch model with one key. The choice is kept in a personal profile, outside the project.
 
 ### Changed
 
