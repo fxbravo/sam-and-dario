@@ -671,11 +671,17 @@ class VariantTest(OllamaBase):
             return original(handler, req, fp, code, msg, headers, newurl)
 
         fake = self.serve(moved={"/api/version": "/ailleurs/api/version", "/api/show": "/api/show/"}, moved_code=308)
-        with patch.object(base, "redirect_request", old_redirect_request), patch.object(base, "http_error_308", None, create=True):
+        saved = base.__dict__.get("http_error_308")  # absent avant Python 3.11
+        if saved is not None:
             delattr(base, "http_error_308")
-            client = ollama.Client(fake.url)
-            self.assertEqual(client.version(), "0.40.19")
-            self.assertEqual(client.show("gpt-oss:20b"), {})
+        try:
+            with patch.object(base, "redirect_request", old_redirect_request):
+                client = ollama.Client(fake.url)
+                self.assertEqual(client.version(), "0.40.19")
+                self.assertEqual(client.show("gpt-oss:20b"), {})
+        finally:
+            if saved is not None:
+                base.http_error_308 = saved
 
     def test_incompatible_manifest_is_not_an_absence(self):
         fake = self.serve()
