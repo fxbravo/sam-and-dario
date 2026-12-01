@@ -38,11 +38,13 @@ class ChangeServer(Exception):
 
 
 class OllamaError(RuntimeError):
-    """Le serveur n'a pas donné de réponse exploitable. `status` : le code HTTP, s'il y en a un."""
+    """Le serveur n'a pas donné de réponse exploitable. `status` : le code HTTP, s'il y en a un ; `redirected` :
+    vrai si une redirection a changé de méthode ou de serveur, donc si ce code ne répond pas à la requête
+    envoyée ; `detail` : le message d'erreur du serveur."""
 
-    def __init__(self, message: str, status: Optional[int] = None):
+    def __init__(self, message: str, status: Optional[int] = None, redirected: bool = False, detail: str = ""):
         super().__init__(message)
-        self.status = status
+        self.status, self.redirected, self.detail = status, redirected, detail
 
 
 @dataclass(frozen=True)
@@ -233,6 +235,7 @@ class _TokenRedirects(urllib.request.HTTPRedirectHandler):
     def __init__(self, token: str, origin: tuple):
         super().__init__()
         self.token, self.origin = token, origin
+        self.elsewhere = False  # une redirection a changé de méthode ou de serveur (un gestionnaire par requête)
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if code in (307, 308) and req.get_method() == "POST" and _origin(newurl) == self.origin:
@@ -241,6 +244,8 @@ class _TokenRedirects(urllib.request.HTTPRedirectHandler):
                                          headers={"Content-Type": "application/json"})
         else:
             new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and (new.get_method() != req.get_method() or _origin(newurl) != self.origin):
+            self.elsewhere = True
         if new is not None and self.token and _origin(newurl) == self.origin:
             new.add_unredirected_header("Authorization", f"Bearer {self.token}")
         return new
@@ -251,18 +256,19 @@ class Client:
 
     def __init__(self, url: str, token: str = "", timeout: float = TIMEOUT):
         self.url, self.token, self.timeout = url, token, timeout
-        self.opener = urllib.request.build_opener(_TokenRedirects(token, _origin(url)))
 
     def _call(self, path: str, body: Optional[dict] = None, timeout: Optional[float] = None) -> dict:
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(self.url + path, data=data, headers={"Content-Type": "application/json"})
         if self.token:  # jamais recopié par une redirection, qui peut mener à un autre hôte
             request.add_unredirected_header("Authorization", f"Bearer {self.token}")
+        redirects = _TokenRedirects(self.token, _origin(self.url))  # rien de partagé entre deux requêtes
         try:
-            with self.opener.open(request, timeout=timeout or self.timeout) as response:
+            with urllib.request.build_opener(redirects).open(request, timeout=timeout or self.timeout) as response:
                 answer = json.loads(response.read() or b"{}")
         except urllib.error.HTTPError as exc:
-            raise OllamaError(f"{path} : {exc.code} {_error_text(exc)}", exc.code) from exc
+            detail = _error_text(exc)
+            raise OllamaError(f"{path} : {exc.code} {detail}", exc.code, redirects.elsewhere, detail) from exc
         except (urllib.error.URLError, OSError) as exc:
             reason = getattr(exc, "reason", exc)
             raise OllamaError(f"serveur injoignable ({reason})") from exc
@@ -294,7 +300,7 @@ class Client:
         try:
             answer = self._call("/api/show", {"model": model})
         except OllamaError as exc:
-            if exc.status == 404:
+            if _proves_absence(exc, model):
                 return None
             raise
         return parse_parameters(str(answer.get("parameters") or ""))
@@ -304,6 +310,16 @@ class Client:
                             timeout=CREATE_TIMEOUT)
         if answer.get("status") != "success":
             raise OllamaError(f"/api/create : création non confirmée (statut {answer.get('status')!r})")
+
+
+def _proves_absence(exc: OllamaError, model: str) -> bool:
+    """Seul le 404 répondu à la consultation elle-même, où Ollama nomme le modèle introuvable, prouve l'absence.
+    Ollama complète un nom sans tag par :latest. Un manifeste incompatible, ou un reçu atteint par une
+    redirection qui change de méthode ou de serveur, répondent aussi 404 pour un nom qui peut être pris."""
+    if exc.status != 404 or exc.redirected:
+        return False
+    names = {model} if ":" in model.rsplit("/", 1)[-1] else {model, f"{model}:latest"}
+    return exc.detail in {f"model '{name}' not found" for name in names}
 
 
 def _error_text(exc: urllib.error.HTTPError) -> str:
@@ -495,16 +511,18 @@ class Dialog:
 
     def _written_anyway(self, client: Client, name: str, exc: OllamaError) -> bool:
         """Après l'envoi de la création, quel que soit l'échec (code, redirection, coupure) : le nom confirmé est
-        relu d'abord. La variante existe : elle est retenue. Sinon, un code 4xx est un refus ; tout le reste
-        (pas de réponse, 5xx d'une passerelle…) laisse la création incertaine."""
+        relu d'abord. La variante existe : elle est retenue. Refus seulement si la relecture confirme son absence
+        et que le POST lui-même a répondu 4xx ; tout le reste (relecture impossible, reçu redirigé, pas de
+        réponse, 5xx d'une passerelle…) laisse la création incertaine."""
         try:
             exists = client.show(name) is not None
+            checked = True
         except OllamaError:
-            exists = False
+            exists, checked = False, False
         if exists:
             self.say(f"La réponse du serveur s’est perdue ({exc}), mais la variante {name} existe bien.")
             return True
-        if exc.status is not None and 400 <= exc.status < 500:
+        if checked and exc.status is not None and 400 <= exc.status < 500 and not exc.redirected:
             self.say(f"Création refusée par le serveur : {exc}")
         else:
             self.say(f"Création de {name} incertaine ({exc}) : elle peut apparaître dans un instant. "

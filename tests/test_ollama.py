@@ -19,12 +19,19 @@ from samdario import team as team
 NAMES = {"claude": "Alma", "codex": "Milo"}
 
 
+def not_found(name):
+    """Le message d'Ollama 0.40.19 pour un modèle absent : le nom est complété par :latest s'il n'a pas de tag."""
+    full = name if ":" in name.rsplit("/", 1)[-1] else f"{name}:latest"
+    return {"error": f"model '{full}' not found"}
+
+
 class FakeOllama:
     """Un faux serveur Ollama : version, catalogue, fiche des modèles, création de variantes."""
 
     def __init__(self, version="0.40.19", models=None, catalogue_status=200, create_status=200, token=None,
                  show_status=200, create_answer=None, redirect=None, moved=None, truncated=False,
-                 cut_after_create=False, show_after_create=None, gateway_error=None):
+                 cut_after_create=False, show_after_create=None, gateway_error=None, receipt_missing=False,
+                 receipt_to=None, show_redirect_404=False, moved_code=307):
         self.version = version
         self.models = dict(models if models is not None else {
             "qwen3.8:27b": "temperature 0.7\nnum_ctx 32768",
@@ -36,10 +43,15 @@ class FakeOllama:
         self.create_answer = create_answer or {"status": "success"}
         self.redirect = redirect  # autre serveur
         self.moved = moved or {}  # chemin → autre chemin du même serveur
+        self.moved_code = moved_code
         self.truncated = truncated
         self.cut_after_create = cut_after_create  # écrit, puis coupe la réponse
         self.show_after_create = show_after_create  # code de /api/show sur la variante créée
         self.created = set()
+        self.incompatible = set()
+        self.receipt_to = receipt_to  # adresse du reçu après un POST /api/create redirigé en 303
+        self.show_redirect_404 = show_redirect_404  # /api/show redirige vers un reçu introuvable
+        self.receipt_missing = receipt_missing  # le POST écrit, puis redirige vers un reçu en 404
         self.gateway_error = gateway_error  # (code, écrite ?) : la passerelle répond ce code, Ollama a pu écrire
         self.token = token
         self.requests = []
@@ -60,29 +72,43 @@ class FakeOllama:
             def handle_request(self, body=None):
                 fake.requests.append((self.command, self.path, self.headers.get("Authorization"), body))
                 if fake.redirect or self.path in fake.moved:
-                    self.send_response(307)
+                    self.send_response(307 if fake.redirect else fake.moved_code)
                     self.send_header("Location", fake.redirect + self.path if fake.redirect else fake.moved[self.path])
                     self.end_headers()
                     return None
                 if fake.token and self.headers.get("Authorization") != f"Bearer {fake.token}":
                     return self.reply(401, {"error": "unauthorized"})
                 self.path = self.path.removeprefix("/ailleurs")  # un chemin redirigé sur le même serveur
+                self.path = self.path.rstrip("/") or "/"  # /api/show/ : chemin normalisé par une passerelle
                 if self.path == "/api/version":
                     return self.reply(200, {"version": fake.version})
                 if self.path == "/api/tags":
                     if fake.catalogue_status != 200:
                         return self.reply(fake.catalogue_status, {"error": "forbidden"})
                     return self.reply(200, {"models": [{"name": name} for name in fake.models]})
+                if self.path == "/api/show" and fake.show_redirect_404 and self.command == "POST":
+                    fake.show_redirect_404 = False  # une seule fois : le contrôle qui précède la création
+                    self.send_response(303)
+                    self.send_header("Location", "/recu/" + body["model"])
+                    self.end_headers()
+                    return None
+                if self.path.startswith("/recu/samdario/"):  # le reçu imite le message d'absence d'Ollama
+                    return self.reply(404, not_found(self.path.removeprefix("/recu/")))
+                if self.path == "/api/create" and self.command == "GET":
+                    return self.reply(405, {"error": "method not allowed"})
                 if self.path == "/api/show":
                     if fake.show_after_create and body.get("model") in fake.created:
-                        if fake.show_after_create == 404:
+                        if fake.show_after_create == 404:  # disparue : le 404 d'Ollama qui nomme le modèle
                             fake.models.pop(body["model"], None)
+                            return self.reply(404, not_found(body["model"]))
                         return self.reply(fake.show_after_create, {"error": "fiche indisponible"})
                     if fake.show_status != 200:
                         return self.reply(fake.show_status, {"error": "fiche refusée"})
                     name = body.get("model")
+                    if name in fake.incompatible:  # existe, mais manifeste incompatible : 404 d'un autre motif
+                        return self.reply(404, {"error": "no compatible manifest for this runner"})
                     if name not in fake.models:
-                        return self.reply(404, {"error": f"model '{name}' not found"})
+                        return self.reply(404, not_found(name))
                     return self.reply(200, {"parameters": fake.models[name], "model_info": {}})
                 if self.path == "/api/create":
                     if fake.create_status != 200:
@@ -92,6 +118,11 @@ class FakeOllama:
                     if fake.create_answer.get("status") == "success":
                         fake.models[body["model"]] = "\n".join(inherited.values())
                         fake.created.add(body["model"])
+                    if fake.receipt_missing or fake.receipt_to:
+                        self.send_response(303)
+                        self.send_header("Location", fake.receipt_to or "/recu/introuvable")
+                        self.end_headers()
+                        return None
                     if fake.gateway_error:
                         code, written = fake.gateway_error
                         if not written:
@@ -585,6 +616,60 @@ class VariantTest(OllamaBase):
                 self.assertEqual(settings.model, fake.posted("/api/create")[0]["model"])
                 self.assertEqual(len(fake.posted("/api/create")), 1)
                 self.profile.unlink()
+
+    def test_missing_receipt_with_an_unreadable_variant_is_uncertain(self):
+        for status in (503, 404):  # fiche momentanément illisible, ou pas encore visible
+            with self.subTest(status=status):
+                fake = self.serve(receipt_missing=True, show_after_create=status)
+                settings, _ = self.setup_with(fake.url, "", "v", "1", "0.2", "", "o", "2")
+                self.assertEqual(settings.model, "gpt-oss:20b")
+                self.assertEqual(len(fake.posted("/api/create")), 1)
+                self.assertTrue(any("incertaine" in line for line in self.said))
+                self.assertFalse(any("refusée" in line for line in self.said))
+                self.said.clear()
+                self.profile.unlink()
+
+    def test_redirected_404_never_frees_a_taken_name(self):
+        fake = self.serve()
+        answers = iter([fake.url, "", "v", "1", "0.2", "", "o", "2"])
+
+        def ask(question):
+            if question.startswith("Créer la variante"):
+                fake.models[question.split()[3]] = "temperature 0.9"  # une autre session prend le nom…
+                fake.show_redirect_404 = True  # … et le dernier contrôle est redirigé vers un 404
+            return next(answers)
+
+        settings = ollama.setup(ask=ask, say=self.said.append, env={}, path=self.profile)
+        self.assertEqual(settings.model, "gpt-oss:20b")
+        self.assertEqual(fake.posted("/api/create"), [])
+
+    def test_receipt_back_on_the_create_address_is_not_a_refusal(self):
+        fake = self.serve(receipt_to="/api/create", show_after_create=404)
+        self.setup_with(fake.url, "", "v", "1", "0.2", "", "o", "2")
+        self.assertEqual(len(fake.posted("/api/create")), 1)
+        self.assertTrue(any("incertaine" in line for line in self.said))
+        self.assertFalse(any("refusée" in line for line in self.said))
+
+    def test_show_normalized_with_a_slash_still_allows_a_variant(self):
+        for code in (307, 308):
+            with self.subTest(code=code):
+                fake = self.serve(moved={"/api/show": "/api/show/"}, moved_code=code)
+                settings, _ = self.setup_with(fake.url, "", "v", "1", "0.2", "", "o")
+                self.assertEqual([body["model"] for body in fake.posted("/api/create")], [settings.model])
+                self.profile.unlink()
+
+    def test_incompatible_manifest_is_not_an_absence(self):
+        fake = self.serve()
+        fake.incompatible.add("qwen3.8:27b")
+        with self.assertRaises(ollama.OllamaError):
+            ollama.Client(fake.url).show("qwen3.8:27b")
+        self.assertIsNone(ollama.Client(fake.url).show("absent:1b"))
+        self.assertIsNone(ollama.Client(fake.url).show("samdario/sans-tag"))  # Ollama répond « …:latest »
+
+    def test_direct_refusal_is_still_a_refusal(self):
+        fake = self.serve(create_status=403)
+        self.setup_with(fake.url, "", "v", "1", "0.2", "", "o", "2")
+        self.assertTrue(any("refusée" in line for line in self.said))
 
     def test_gateway_error_without_the_variant_is_uncertain(self):
         fake = self.serve(gateway_error=(524, False))
