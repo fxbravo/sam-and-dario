@@ -237,13 +237,16 @@ class _TokenRedirects(urllib.request.HTTPRedirectHandler):
         self.token, self.origin = token, origin
         self.elsewhere = False  # une redirection a changé de méthode ou de serveur (un gestionnaire par requête)
 
+    # urllib ne suit les 308 qu'à partir de Python 3.11 : sur 3.9 et 3.10, ils sont traités ici comme des 307.
+    http_error_308 = urllib.request.HTTPRedirectHandler.http_error_302
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if code in (307, 308) and req.get_method() == "POST" and _origin(newurl) == self.origin:
             # urllib ne suit pas un POST en 307/308 : même méthode et même corps, sur le même serveur seulement.
             new = urllib.request.Request(newurl, data=req.data, method="POST",
                                          headers={"Content-Type": "application/json"})
         else:
-            new = super().redirect_request(req, fp, code, msg, headers, newurl)
+            new = super().redirect_request(req, fp, 307 if code == 308 else code, msg, headers, newurl)
         if new is not None and (new.get_method() != req.get_method() or _origin(newurl) != self.origin):
             self.elsewhere = True
         if new is not None and self.token and _origin(newurl) == self.origin:

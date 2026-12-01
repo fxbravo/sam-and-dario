@@ -5,6 +5,8 @@ import stat
 import tempfile
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
@@ -657,6 +659,23 @@ class VariantTest(OllamaBase):
                 settings, _ = self.setup_with(fake.url, "", "v", "1", "0.2", "", "o")
                 self.assertEqual([body["model"] for body in fake.posted("/api/create")], [settings.model])
                 self.profile.unlink()
+
+    def test_308_is_followed_even_by_an_old_urllib(self):
+        """Python 3.9 et 3.10 ne suivent pas les 308 : le client ne doit pas dépendre de la version de urllib."""
+        base = urllib.request.HTTPRedirectHandler
+        original = base.redirect_request
+
+        def old_redirect_request(handler, req, fp, code, msg, headers, newurl):
+            if code == 308:  # comme urllib avant Python 3.11
+                raise urllib.error.HTTPError(req.full_url, code, msg, headers, fp)
+            return original(handler, req, fp, code, msg, headers, newurl)
+
+        fake = self.serve(moved={"/api/version": "/ailleurs/api/version", "/api/show": "/api/show/"}, moved_code=308)
+        with patch.object(base, "redirect_request", old_redirect_request), patch.object(base, "http_error_308", None, create=True):
+            delattr(base, "http_error_308")
+            client = ollama.Client(fake.url)
+            self.assertEqual(client.version(), "0.40.19")
+            self.assertEqual(client.show("gpt-oss:20b"), {})
 
     def test_incompatible_manifest_is_not_an_absence(self):
         fake = self.serve()
